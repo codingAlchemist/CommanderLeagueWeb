@@ -31,6 +31,27 @@ Set `ADMIN_SIGNUP_TOKEN` in the server environment before starting the server. T
 - `GET /api/week-state` - Get current league week state
 - `PUT /api/week-state/current` - Start/set current week
 
+### Games
+
+Apply the migrations with `npm run migrate` from the `server` directory first.
+The join-code length migration replaces existing codes longer than six
+characters; previously shared codes for those games will stop working.
+Game responses contain `id`, an array of player IDs in `players`, `joinCode`,
+the winning player ID (or `null`) in `winner`, and `start` and `end` timestamps.
+
+- `POST /api/games` - Create an empty game and generate its six-character alphanumeric join code.
+- `GET /api/games` - List games.
+- `GET /api/games/:id` - Get a game.
+- `POST /api/games/join` - Join with `{ "joinCode": "...", "playerId": "..." }`.
+- `POST /api/games/:id/start` - Start a game with three to six players.
+- `PATCH /api/games/:id/winner` - Set a participant as winner with `{ "winner": "player-id" }` while the game is in progress.
+- `POST /api/games/:id/end` - End a game in progress; a winner is optional.
+- `DELETE /api/games/:id` - Delete a game.
+
+Players can join only before a game starts, up to a maximum of six. These routes
+do not authenticate callers, and join codes are visible in game responses; they
+must not be treated as access-control secrets.
+
 ## Data Storage
 
 Signup data is stored in `server/data/signups.json`.
