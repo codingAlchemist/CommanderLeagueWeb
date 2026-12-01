@@ -56,3 +56,11 @@ must not be treated as access-control secrets.
 
 Signup data is stored in `server/data/signups.json`.
 Week progression data is stored in `server/data/week-state.json`.
+
+## Seeding
+
+Run `npm run migrate` before seeding. To update only achievement records and
+rewards from `server/data/achievements.json`, run
+`npm run seed -- --achievements-only` from the `server` directory. This leaves
+the other seed data unchanged. Run `npm run seed` without the flag to seed all
+data.

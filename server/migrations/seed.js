@@ -19,15 +19,24 @@ async function seedAdmin(client) {
 async function seedAchievements(client) {
   for (const achievement of achievements) {
     await client.query(
-      `INSERT INTO achievements (id, title, description, rarity, category, points)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO achievements (id, title, description, rarity, category, points, reward)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        ON CONFLICT (id) DO UPDATE SET
          title = excluded.title,
          description = excluded.description,
          rarity = excluded.rarity,
          category = excluded.category,
-         points = excluded.points`,
-      [achievement.id, achievement.title, achievement.description, achievement.rarity, achievement.category, achievement.points],
+         points = excluded.points,
+         reward = excluded.reward`,
+      [
+        achievement.id,
+        achievement.title,
+        achievement.description,
+        achievement.rarity,
+        achievement.category,
+        achievement.points,
+        achievement.reward || '',
+      ],
     );
   }
 }
@@ -161,16 +170,20 @@ async function seedPods(client) {
   }
 }
 
-async function seed() {
+async function seed({ achievementsOnly = false } = {}) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await seedAdmin(client);
-    await seedAchievements(client);
-    await seedWeekState(client);
-    await seedSignups(client);
-    await seedPlayerFullDecks(client);
-    await seedPods(client);
+    if (achievementsOnly) {
+      await seedAchievements(client);
+    } else {
+      await seedAdmin(client);
+      await seedAchievements(client);
+      await seedWeekState(client);
+      await seedSignups(client);
+      await seedPlayerFullDecks(client);
+      await seedPods(client);
+    }
     await client.query('COMMIT');
     console.log('Seed complete.');
   } catch (err) {
@@ -182,7 +195,7 @@ async function seed() {
   }
 }
 
-seed().catch((err) => {
+seed({ achievementsOnly: process.argv.includes('--achievements-only') }).catch((err) => {
   console.error('Seed failed:', err);
   process.exit(1);
 });

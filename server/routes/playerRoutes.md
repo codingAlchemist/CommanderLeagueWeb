@@ -182,6 +182,15 @@ Success response (201):
   "success": true,
   "playerId": "player-123",
   "achievementId": "achievement-001",
+  "achievement": {
+    "id": "achievement-001",
+    "title": "First Win",
+    "description": "Win your first match.",
+    "rarity": "common",
+    "category": "victory",
+    "points": 5,
+    "reward": "Example reward"
+  },
   "completedAchievements": ["achievement-001"],
   "points": 15
 }

@@ -14,13 +14,14 @@ class Achievement {
         }
     }
 
-    constructor({ id, title, description, rarity, category, points, createdAt }) {
+    constructor({ id, title, description, rarity, category, points, reward, createdAt }) {
         this.id = id || `ach-${Date.now().toString()}`;
         this.title = typeof title === 'string' ? title.trim() : '';
         this.description = typeof description === 'string' ? description.trim() : '';
         this.rarity = typeof rarity === 'string' ? rarity.trim().toLowerCase() : 'common';
         this.category = typeof category === 'string' ? category.trim() : '';
         this.points = Number.isInteger(points) ? points : Achievement.getPointsForRarity(this.rarity);
+        this.reward = typeof reward === 'string' ? reward.trim() : '';
     }
 
     static validate(data = {}) {
@@ -47,6 +48,10 @@ class Achievement {
             errors.push('Points must be a non-negative integer');
         }
 
+        if (data.reward !== undefined && typeof data.reward !== 'string') {
+            errors.push('Reward must be a string');
+        }
+
         return {
             isValid: errors.length === 0,
             errors
@@ -70,6 +75,7 @@ class Achievement {
             rarity: this.rarity,
             category: this.category,
             points: this.points,
+            reward: this.reward,
             createdAt: this.createdAt
         };
     }

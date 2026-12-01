@@ -29,6 +29,9 @@
 
       <mat-card-content>
         <p class="description">{{ achievement.description }}</p>
+        @if (achievement.reward) {
+        <p class="reward"><strong>Reward:</strong> {{ achievement.reward }}</p>
+        }
 
         <div class="meta-row">
           <span class="rarity-chip" [class]="getRarityClass(achievement.rarity)">
@@ -62,6 +65,9 @@
       <label for="achievement-description">Description</label>
       <textarea id="achievement-description" name="description" rows="4" [(ngModel)]="editForm.description"
         required></textarea>
+
+      <label for="achievement-reward">Reward</label>
+      <input id="achievement-reward" name="reward" [(ngModel)]="editForm.reward" />
 
       <label for="achievement-category">Category</label>
       <input id="achievement-category" name="category" [(ngModel)]="editForm.category" required />

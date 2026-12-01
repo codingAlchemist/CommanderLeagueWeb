@@ -22,6 +22,7 @@ const { registerAchievementRoutes, readAchievements, writeAchievements, getAchie
 const { registerScryfallRoutes } = require('./routes/scryfallRoutes');
 const { registerWeekRoutes, readWeekState, writeWeekState } = require('./routes/weekRoutes');
 const { registerGameRoutes } = require('./routes/gameRoutes');
+const pool = require('./config/db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -277,7 +278,7 @@ registerAchievementRoutes(app, {
 registerScryfallRoutes(app);
 registerDeckRoutes(app, {});
 registerWeekRoutes(app, { readWeekState, writeWeekState });
-registerGameRoutes(app);
+registerGameRoutes(app, pool);
 
 // Health check
 app.get('/api/health', (req, res) => {

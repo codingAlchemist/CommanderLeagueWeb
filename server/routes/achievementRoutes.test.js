@@ -38,6 +38,7 @@ test('registerAchievementRoutes creates an achievement via POST /api/achievement
                 description: 'Earn big bragging rights.',
                 rarity: 'epic',
                 category: 'victory',
+                reward: 'A trophy',
             }),
         });
 
@@ -48,6 +49,7 @@ test('registerAchievementRoutes creates an achievement via POST /api/achievement
         assert.equal(payload.rarity, 'epic');
         assert.equal(payload.category, 'victory');
         assert.equal(payload.points, 20);
+        assert.equal(payload.reward, 'A trophy');
         assert.equal(payload.id, 'ach-002');
         assert.equal(savedAchievements.length, 2);
     } finally {
@@ -93,6 +95,7 @@ test('registerAchievementRoutes updates an achievement via PATCH /api/achievemen
                 description: 'This has been revised.',
                 rarity: 'epic',
                 category: 'strategy',
+                reward: '  A custom playmat  ',
             }),
         });
 
@@ -104,6 +107,8 @@ test('registerAchievementRoutes updates an achievement via PATCH /api/achievemen
         assert.equal(payload.rarity, 'epic');
         assert.equal(payload.category, 'strategy');
         assert.equal(payload.points, 20);
+        assert.equal(payload.reward, 'A custom playmat');
+        assert.equal(savedAchievements[0].reward, 'A custom playmat');
         assert.equal(savedAchievements[0].title, 'Updated Achievement');
     } finally {
         await new Promise((resolve, reject) =>

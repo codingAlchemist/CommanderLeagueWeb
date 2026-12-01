@@ -25,6 +25,7 @@ async function readAchievements() {
     rarity: row.rarity,
     category: row.category,
     points: Number.isInteger(row.points) ? row.points : getAchievementPointsByRarity(row.rarity),
+    reward: row.reward || '',
     createdAt: row.created_at.toISOString(),
   }));
 }
@@ -43,14 +44,15 @@ async function writeAchievements(achievements) {
 
     for (const achievement of achievements) {
       await client.query(
-        `INSERT INTO achievements (id, title, description, rarity, category, points, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
+        `INSERT INTO achievements (id, title, description, rarity, category, points, reward, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (id) DO UPDATE SET
            title = excluded.title,
            description = excluded.description,
            rarity = excluded.rarity,
            category = excluded.category,
-           points = excluded.points`,
+           points = excluded.points,
+           reward = excluded.reward`,
         [
           achievement.id,
           achievement.title,
@@ -58,6 +60,7 @@ async function writeAchievements(achievements) {
           achievement.rarity,
           achievement.category,
           achievement.points,
+          achievement.reward,
           achievement.createdAt || new Date().toISOString(),
         ],
       );

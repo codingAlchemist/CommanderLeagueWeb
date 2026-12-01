@@ -15,6 +15,7 @@ interface Achievement {
   rarity: 'common' | 'uncommon' | 'rare' | 'epic';
   category: string;
   points: number;
+  reward: string;
   createdAt?: string;
 }
 
@@ -43,6 +44,7 @@ export class Achievements implements OnInit {
       description: achievement.description,
       rarity: achievement.rarity,
       category: achievement.category,
+      reward: achievement.reward ?? '',
     };
     this.saveError = '';
     this.editingAchievement.set(achievement);
@@ -87,6 +89,7 @@ export class Achievements implements OnInit {
       description: '',
       rarity: 'common',
       category: '',
+      reward: '',
     };
   }
 

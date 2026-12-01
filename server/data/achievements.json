@@ -5,7 +5,8 @@
     "description": "Win your first Commander game and get the table talking.",
     "rarity": "common",
     "category": "victory",
-    "points": 5
+    "points": 5,
+    "reward": "Create a Treasure token."
   },
   {
     "id": "ach-002",
@@ -13,7 +14,8 @@
     "description": "Finish a pod with a decisive win and leave the rest of the table stunned.",
     "rarity": "rare",
     "category": "victory",
-    "points": 10
+    "points": 10,
+    "reward": "Create three Treasure tokens."
   },
   {
     "id": "ach-003",
@@ -21,7 +23,8 @@
     "description": "Win a match after surviving a full game of board wipes and political chaos.",
     "rarity": "uncommon",
     "category": "strategy",
-    "points": 8
+    "points": 8,
+    "reward": "Gain 5 life and untap up to one land you control."
   },
   {
     "id": "ach-004",
@@ -29,7 +32,8 @@
     "description": "Cast five or more mana-producing creatures in a single turn.",
     "rarity": "common",
     "category": "mana",
-    "points": 6
+    "points": 6,
+    "reward": "Create a Treasure token."
   },
   {
     "id": "ach-005",
@@ -37,7 +41,8 @@
     "description": "Resolve a spell combo that sends the table into panic mode.",
     "rarity": "rare",
     "category": "combo",
-    "points": 12
+    "points": 12,
+    "reward": "Draw two cards, then discard one card."
   },
   {
     "id": "ach-006",
@@ -45,7 +50,8 @@
     "description": "Stop three opposing spells in a single game without flinching.",
     "rarity": "uncommon",
     "category": "interaction",
-    "points": 7
+    "points": 7,
+    "reward": "Create two Treasure tokens."
   },
   {
     "id": "ach-007",
@@ -53,7 +59,8 @@
     "description": "Accumulate more treasure and value than the rest of the table combined.",
     "rarity": "common",
     "category": "economy",
-    "points": 5
+    "points": 5,
+    "reward": "Gain 4 life."
   },
   {
     "id": "ach-008",
@@ -61,7 +68,8 @@
     "description": "Build a board state so intricate it looks like a battlefield masterpiece.",
     "rarity": "rare",
     "category": "board",
-    "points": 9
+    "points": 9,
+    "reward": "Put a +1/+1 counter on each of up to two creatures you control."
   },
   {
     "id": "ach-009",
@@ -69,7 +77,8 @@
     "description": "Drain the table dry and make your commander the last one standing.",
     "rarity": "epic",
     "category": "victory",
-    "points": 18
+    "points": 18,
+    "reward": "Create four Treasure tokens."
   },
   {
     "id": "ach-010",
@@ -77,7 +86,8 @@
     "description": "Have your commander survive seven separate threats in one game.",
     "rarity": "rare",
     "category": "survival",
-    "points": 11
+    "points": 11,
+    "reward": "Put a shield counter on your commander."
   },
   {
     "id": "ach-011",
@@ -85,7 +95,8 @@
     "description": "Win a game where the table was one dice roll away from a total reset.",
     "rarity": "uncommon",
     "category": "luck",
-    "points": 6
+    "points": 6,
+    "reward": "Create two Treasure tokens and gain 3 life."
   },
   {
     "id": "ach-012",
@@ -93,7 +104,8 @@
     "description": "Turn your commander into a single unstoppable attacker and finish the job.",
     "rarity": "rare",
     "category": "combat",
-    "points": 13
+    "points": 13,
+    "reward": "Put two +1/+1 counters on target creature you control."
   },
   {
     "id": "ach-013",
@@ -101,7 +113,8 @@
     "description": "Lock down the battlefield so well that nobody can realistically untap.",
     "rarity": "uncommon",
     "category": "control",
-    "points": 8
+    "points": 8,
+    "reward": "Untap up to two lands you control."
   },
   {
     "id": "ach-014",
@@ -109,7 +122,8 @@
     "description": "Reanimate a legendary creature and make the table regret it instantly.",
     "rarity": "common",
     "category": "recursion",
-    "points": 6
+    "points": 6,
+    "reward": "Return target creature card with mana value 2 or less from your graveyard to your hand."
   },
   {
     "id": "ach-015",
@@ -117,7 +131,8 @@
     "description": "Deal 40 or more combat damage in one turn with your commander leading the charge.",
     "rarity": "epic",
     "category": "combat",
-    "points": 20
+    "points": 20,
+    "reward": "Create three Treasure tokens and put a +1/+1 counter on target creature you control."
   },
   {
     "id": "ach-016",
@@ -125,7 +140,8 @@
     "description": "Trade a valuable creature for a game-ending setup and still come out ahead.",
     "rarity": "uncommon",
     "category": "strategy",
-    "points": 9
+    "points": 9,
+    "reward": "Return target permanent card from your graveyard to your hand."
   },
   {
     "id": "ach-017",
@@ -133,7 +149,8 @@
     "description": "Generate enough mana and value to make the entire pod feel a little poorer.",
     "rarity": "common",
     "category": "economy",
-    "points": 5
+    "points": 5,
+    "reward": "Create two Treasure tokens."
   },
   {
     "id": "ach-018",
@@ -141,7 +158,8 @@
     "description": "Use your commander to force a full-table crisis and still negotiate your way out.",
     "rarity": "rare",
     "category": "politics",
-    "points": 10
+    "points": 10,
+    "reward": "Goad target creature an opponent controls until your next turn."
   },
   {
     "id": "ach-019",
@@ -149,7 +167,8 @@
     "description": "Flip a game on its head by surviving a board wipe and coming back stronger.",
     "rarity": "rare",
     "category": "resilience",
-    "points": 12
+    "points": 12,
+    "reward": "Return target creature card from your graveyard to your hand and gain 3 life."
   },
   {
     "id": "ach-020",
@@ -157,6 +176,7 @@
     "description": "End a game with your commander surviving every major threat and all the bragging rights.",
     "rarity": "epic",
     "category": "victory",
-    "points": 25
+    "points": 25,
+    "reward": "Create four Treasure tokens and put a shield counter on your commander."
   }
 ]

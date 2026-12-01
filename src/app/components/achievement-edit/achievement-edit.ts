@@ -17,6 +17,7 @@ interface Achievement {
   rarity: 'common' | 'uncommon' | 'rare' | 'epic';
   category: string;
   points: number;
+  reward: string;
   createdAt?: string;
 }
 
@@ -57,6 +58,7 @@ export class AchievementEdit implements OnInit {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1)],
     }),
+    reward: new FormControl('', { nonNullable: true }),
   });
 
   async ngOnInit(): Promise<void> {
@@ -103,6 +105,7 @@ export class AchievementEdit implements OnInit {
       category: achievement.category,
       rarity: achievement.rarity,
       points: achievement.points,
+      reward: achievement.reward ?? '',
     });
   }
 
@@ -122,6 +125,7 @@ export class AchievementEdit implements OnInit {
       category: this.achievementForm.value.category?.trim(),
       rarity: this.achievementForm.value.rarity,
       points: Number(this.achievementForm.value.points),
+      reward: this.achievementForm.value.reward?.trim(),
     };
 
     try {

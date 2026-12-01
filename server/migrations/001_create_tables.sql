@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS achievements (
   rarity      TEXT NOT NULL DEFAULT 'common' CHECK (rarity IN ('common', 'uncommon', 'rare', 'epic')),
   category    TEXT NOT NULL,
   points      INTEGER NOT NULL DEFAULT 0 CHECK (points >= 0),
+  reward      TEXT NOT NULL DEFAULT '',
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
