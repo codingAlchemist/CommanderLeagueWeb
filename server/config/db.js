@@ -1,4 +1,8 @@
-require('dotenv').config();
+const path = require('path');
+const env = require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+if (env.error && env.error.code !== 'ENOENT') {
+  throw env.error;
+}
 const { Pool } = require('pg');
 
 const pool = new Pool({

@@ -10,7 +10,20 @@ cd server
 npm install
 ```
 
-2. Start the server:
+2. Configure PostgreSQL using `server/.env` or environment variables:
+```dotenv
+PGHOST=localhost
+PGPORT=5432
+PGDATABASE=your_database
+PGUSER=your_username
+PGPASSWORD=your_password
+```
+
+The server, migrations, and seed script load `server/.env` regardless of the
+working directory. Existing environment variables take precedence. Keep this
+file private; it is ignored by Git.
+
+3. Start the server:
 ```bash
 npm start
 ```

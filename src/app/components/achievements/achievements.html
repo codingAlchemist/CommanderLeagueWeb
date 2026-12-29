@@ -29,9 +29,7 @@
 
       <mat-card-content>
         <p class="description">{{ achievement.description }}</p>
-        @if (achievement.reward) {
-        <p class="reward"><strong>Reward:</strong> {{ achievement.reward }}</p>
-        }
+        <p class="reward"><strong>Reward:</strong> {{ achievement.reward || 'No reward specified.' }}</p>
 
         <div class="meta-row">
           <span class="rarity-chip" [class]="getRarityClass(achievement.rarity)">
@@ -41,9 +39,9 @@
         </div>
 
         <div class="card-actions">
-          <button mat-stroked-button color="primary" type="button" (click)="openEditDialog(achievement)">
+          <a mat-stroked-button color="primary" [routerLink]="['/achievements', achievement.id, 'edit']">
             Edit
-          </button>
+          </a>
         </div>
       </mat-card-content>
     </mat-card>
@@ -51,48 +49,3 @@
   </div>
   }
 </section>
-
-@if (editingAchievement(); as achievement) {
-<div class="dialog-backdrop" role="presentation" (click)="closeEditDialog()">
-  <section class="edit-dialog" role="dialog" aria-modal="true" aria-labelledby="edit-title"
-    (click)="$event.stopPropagation()">
-    <p class="eyebrow">Feature update</p>
-    <h2 id="edit-title">Edit achievement</h2>
-    <form (ngSubmit)="saveAchievement()">
-      <label for="achievement-title">Title</label>
-      <input id="achievement-title" name="title" [(ngModel)]="editForm.title" required />
-
-      <label for="achievement-description">Description</label>
-      <textarea id="achievement-description" name="description" rows="4" [(ngModel)]="editForm.description"
-        required></textarea>
-
-      <label for="achievement-reward">Reward</label>
-      <input id="achievement-reward" name="reward" [(ngModel)]="editForm.reward" />
-
-      <label for="achievement-category">Category</label>
-      <input id="achievement-category" name="category" [(ngModel)]="editForm.category" required />
-
-      <label for="achievement-rarity">Rarity</label>
-      <select id="achievement-rarity" name="rarity" [(ngModel)]="editForm.rarity">
-        <option value="common">Common</option>
-        <option value="uncommon">Uncommon</option>
-        <option value="rare">Rare</option>
-        <option value="epic">Epic</option>
-      </select>
-
-      @if (saveError) {
-      <p class="save-error">{{ saveError }}</p>
-      }
-
-      <div class="dialog-actions">
-        <button type="button" mat-stroked-button (click)="closeEditDialog()" [disabled]="isSaving">
-          Cancel
-        </button>
-        <button type="submit" mat-flat-button color="primary" [disabled]="isSaving">
-          {{ isSaving ? 'Saving...' : 'Save changes' }}
-        </button>
-      </div>
-    </form>
-  </section>
-</div>
-}
