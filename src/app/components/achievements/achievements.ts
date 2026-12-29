@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, inject, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
@@ -29,6 +29,7 @@ interface Achievement {
 export class Achievements implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly notificationService = inject(AchievementNotificationService);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   achievements: Achievement[] = [];
   isLoading = false;
@@ -45,12 +46,14 @@ export class Achievements implements OnInit {
   loadAchievements(): void {
     this.isLoading = true;
     this.error = '';
+    this.changeDetector.markForCheck();
     console.log('Loading achievements...');
 
     this.http.get<Achievement[]>('/api/achievements').subscribe({
       next: (data) => {
         this.achievements = Array.isArray(data) ? data : [];
         this.isLoading = false;
+        this.changeDetector.markForCheck();
         console.log('Achievements loaded:', this.achievements.length);
       },
       error: (error: unknown) => {
@@ -62,6 +65,7 @@ export class Achievements implements OnInit {
         } else {
           this.error = 'Unable to load achievements right now.';
         }
+        this.changeDetector.markForCheck();
       },
     });
   }

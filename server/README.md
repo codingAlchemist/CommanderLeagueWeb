@@ -35,6 +35,28 @@ npm run dev
 
 Set `ADMIN_SIGNUP_TOKEN` in the server environment before starting the server. This secret is required to create a new admin account and must not be added to the Angular application.
 
+### Migrating admin accounts
+
+Admin login and password changes use the PostgreSQL `admins` table. Before
+deploying this change, run `npm run migrate` and then `npm run import-admins`
+from the `server` directory. The import reads the existing
+`server/data/admin-credentials.json`, hashes its passwords, and adds missing
+accounts without replacing existing database accounts. When an account already
+exists in PostgreSQL, its database password remains authoritative.
+
+The legacy file is not removed by the import and may still contain plaintext
+credentials. Keep it private and rotate those credentials. New admin passwords
+are stored as hashes in PostgreSQL. Existing plaintext database passwords remain
+usable until changed. Existing admin browser sessions must sign in again.
+
+The admin password endpoint requires the account username, current password,
+and new password. The Account page can update the email used to sign in, a
+separate display name, and optionally the password. Admin update and delete
+requests require the target account's current password. Admin responses no
+longer include passwords.
+This project does not yet have server-side login sessions; its browser login
+state is not authorization for other API routes.
+
 ## API Endpoints
 
 - `GET /api/health` - Health check
@@ -67,13 +89,12 @@ must not be treated as access-control secrets.
 
 ## Data Storage
 
-Signup data is stored in `server/data/signups.json`.
-Week progression data is stored in `server/data/week-state.json`.
+Signup and week progression data are stored in PostgreSQL.
 
 ## Seeding
 
 Run `npm run migrate` before seeding. To update only achievement records and
 rewards from `server/data/achievements.json`, run
 `npm run seed -- --achievements-only` from the `server` directory. This leaves
-the other seed data unchanged. Run `npm run seed` without the flag to seed all
-data.
+the other seed data unchanged. Run `npm run seed` without the flag to seed the
+remaining fixture data; it does not seed signups or their decks and achievements.

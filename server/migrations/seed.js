@@ -1,9 +1,9 @@
 const pool = require('../config/db');
+const { hashLegacyPassword } = require('../config/adminPassword');
 
 const achievements = require('../data/achievements.json');
 const adminCredentials = require('../data/admin-credentials.json');
 const weekState = require('../data/week-state.json');
-const signups = require('../data/signups.json');
 const pods = require('../data/pods.json');
 const playerDecks = require('../data/playerDecks.json');
 
@@ -11,8 +11,8 @@ async function seedAdmin(client) {
   await client.query(
     `INSERT INTO admins (username, password)
      VALUES ($1, $2)
-     ON CONFLICT (username) DO UPDATE SET password = excluded.password`,
-    [adminCredentials.username, adminCredentials.password],
+     ON CONFLICT DO NOTHING`,
+    [adminCredentials.username, await hashLegacyPassword(adminCredentials.password)],
   );
 }
 
@@ -52,89 +52,6 @@ async function seedWeekState(client) {
        updated_at = excluded.updated_at`,
     [weekState.currentWeek, weekState.startedWeeks, weekState.totalWeeks, weekState.updatedAt],
   );
-}
-
-async function upsertPlayer(client, player) {
-  await client.query(
-    `INSERT INTO players (id, player_name, email, discord_username, password, points, absent, created_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     ON CONFLICT (id) DO UPDATE SET
-       player_name = excluded.player_name,
-       email = excluded.email,
-       discord_username = excluded.discord_username,
-       password = excluded.password,
-       points = excluded.points,
-       absent = excluded.absent,
-       created_at = excluded.created_at`,
-    [
-      player.id,
-      player.playerName,
-      player.email,
-      player.discordUsername,
-      player.password || '',
-      player.points || 0,
-      player.absent === true,
-      player.createdAt || new Date().toISOString(),
-    ],
-  );
-}
-
-async function seedDeck(client, playerId, deck) {
-  if (!deck || !deck.name) return;
-
-  const deckResult = await client.query(
-    `INSERT INTO decks (player_id, name, commander)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (player_id) DO UPDATE SET
-       name = excluded.name,
-       commander = excluded.commander
-     RETURNING id`,
-    [playerId, deck.name, deck.commander || ''],
-  );
-  const deckId = deckResult.rows[0].id;
-
-  await client.query('DELETE FROM deck_cards WHERE deck_id = $1', [deckId]);
-
-  const cards = Array.isArray(deck.cards) ? deck.cards : [];
-  for (let i = 0; i < cards.length; i += 1) {
-    const card = cards[i];
-    const isObject = card && typeof card === 'object';
-    await client.query(
-      `INSERT INTO deck_cards (deck_id, card_id, name, description, image_url, type, position)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [
-        deckId,
-        isObject ? card.id || null : null,
-        isObject ? card.name : card,
-        isObject ? card.description || null : null,
-        isObject ? card.imageUrl || null : null,
-        isObject ? card.type || null : null,
-        i,
-      ],
-    );
-  }
-}
-
-async function seedPlayerAchievements(client, playerId, completedAchievements) {
-  await client.query('DELETE FROM player_achievements WHERE player_id = $1', [playerId]);
-
-  const ids = Array.isArray(completedAchievements) ? completedAchievements : [];
-  for (const achievementId of ids) {
-    await client.query(
-      `INSERT INTO player_achievements (player_id, achievement_id)
-       VALUES ($1, $2)
-       ON CONFLICT DO NOTHING`,
-      [playerId, achievementId],
-    );
-  }
-}
-
-async function seedSignups(client) {
-  for (const player of signups) {
-    await upsertPlayer(client, player);
-    await seedDeck(client, player.id, player.deck);
-    await seedPlayerAchievements(client, player.id, player.completedAchievements);
-  }
 }
 
 async function seedPlayerFullDecks(client) {
@@ -180,7 +97,6 @@ async function seed({ achievementsOnly = false } = {}) {
       await seedAdmin(client);
       await seedAchievements(client);
       await seedWeekState(client);
-      await seedSignups(client);
       await seedPlayerFullDecks(client);
       await seedPods(client);
     }

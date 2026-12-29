@@ -1,214 +1,121 @@
-const fs = require('fs').promises;
-const path = require('path');
 const crypto = require('crypto');
 const Admin = require('../models/Admin');
-const pool = require('../config/db');
+const adminStore = require('../config/adminStore');
+const { isValidNewPassword, verifyPassword, hashPassword } = require('../config/adminPassword');
 
-const ADMIN_FILE = path.join(__dirname, '..', 'data', 'admin-credentials.json');
-
-async function readAdminCredentialsFromDb() {
-    const result = await pool.query('SELECT username, password FROM admins ORDER BY created_at ASC LIMIT 1');
-    if (result.rows.length === 0) {
-        throw new Error('Admin credentials not found');
-    }
-    return { username: result.rows[0].username, password: result.rows[0].password };
+function findAdmin(admins, username) {
+    const normalized = typeof username === 'string' ? username.trim().toLowerCase() : '';
+    return admins.find((admin) => admin.username.trim().toLowerCase() === normalized);
 }
 
-async function writeAdminCredentialsToDb(credentials) {
-    const client = await pool.connect();
-    try {
-        await client.query('BEGIN');
-        await client.query('DELETE FROM admins WHERE username <> $1', [credentials.username]);
-        await client.query(
-            `INSERT INTO admins (username, password)
-       VALUES ($1, $2)
-       ON CONFLICT (username) DO UPDATE SET password = excluded.password`,
-            [credentials.username, credentials.password],
-        );
-        await client.query('COMMIT');
-    } catch (error) {
-        await client.query('ROLLBACK');
-        console.error('Error writing admin credentials:', error);
-        throw error;
-    } finally {
-        client.release();
-    }
-}
-
-async function readAdmins() {
-    try {
-        const data = await fs.readFile(ADMIN_FILE, 'utf8');
-        const parsed = JSON.parse(data);
-
-        if (!parsed || typeof parsed !== 'object') {
-            return [];
-        }
-
-        return Array.isArray(parsed) ? parsed : [parsed];
-    } catch (error) {
-        console.error('Error reading admins:', error);
-        return [];
-    }
-}
-
-async function writeAdmins(admins) {
-    try {
-        await fs.writeFile(ADMIN_FILE, JSON.stringify(admins, null, 2));
-    } catch (error) {
-        console.error('Error writing admins:', error);
-        throw error;
-    }
-}
-
-async function getPrimaryAdmin() {
-    const admins = await readAdmins();
-    const primaryAdmin = admins[0] || { username: 'jason.debottis@gmail.com', password: 'Area51Admin' };
-    return Admin.fromRequest(primaryAdmin);
-}
-
-async function readAdminCredentials() {
-    const primaryAdmin = await getPrimaryAdmin();
-    return primaryAdmin.toJSON();
-}
-
-async function writeAdminCredentials(credentials) {
-    const currentAdmin = Admin.fromRequest(credentials);
-    await writeAdmins([currentAdmin.toJSON()]);
-    return currentAdmin.toJSON();
+function publicAdmin(admin) {
+    return { username: admin.username, createdAt: admin.createdAt };
 }
 
 function tokensMatch(candidate, configuredToken) {
-    if (typeof candidate !== 'string' || candidate.length !== configuredToken.length) {
-        return false;
-    }
-
-    return crypto.timingSafeEqual(Buffer.from(candidate), Buffer.from(configuredToken));
+    if (typeof candidate !== 'string') return false;
+    const actual = Buffer.from(candidate);
+    const expected = Buffer.from(configuredToken);
+    return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-function getAdmins({ readAdmins: readAdminsFromDeps = readAdmins } = {}) {
-    return async (req, res) => {
+function getAdmins({ readAdmins = adminStore.readAdmins } = {}) {
+    return async (_req, res) => {
         try {
-            const admins = await readAdminsFromDeps();
-            return res.json(admins);
+            res.json((await readAdmins()).map(publicAdmin));
         } catch (error) {
             console.error('Error fetching admins:', error);
-            return res.status(500).json({ error: 'Failed to fetch admins' });
+            res.status(500).json({ error: 'Failed to fetch admins' });
         }
     };
 }
 
-function createAdmin({
-    readAdmins: readAdminsFromDeps = readAdmins,
-    writeAdmins: writeAdminsFromDeps = writeAdmins,
-    signupToken,
-} = {}) {
-    const configuredSignupToken = typeof signupToken === 'string'
-        ? signupToken
-        : process.env.ADMIN_SIGNUP_TOKEN || '';
-
+function createAdmin({ readAdmins = adminStore.readAdmins, createAdminRecord = adminStore.createAdminRecord, signupToken } = {}) {
+    const configuredSignupToken = typeof signupToken === 'string' ? signupToken : process.env.ADMIN_SIGNUP_TOKEN || '';
     return async (req, res) => {
         try {
             const { username, password, token } = req.body || {};
             const trimmedUsername = typeof username === 'string' ? username.trim() : '';
-            const trimmedPassword = typeof password === 'string' ? password.trim() : '';
-
             if (!configuredSignupToken || !tokensMatch(token, configuredSignupToken)) {
                 return res.status(403).json({ error: 'A valid admin sign-up token is required' });
             }
-
-            if (trimmedUsername === '' || trimmedPassword === '') {
-                return res.status(400).json({ error: 'Username and password are required' });
+            if (!trimmedUsername || !isValidNewPassword(password)) {
+                return res.status(400).json({ error: 'Username and a password of at least 8 characters and at most 72 UTF-8 bytes are required' });
             }
-
-            if (trimmedPassword.length < 8) {
-                return res.status(400).json({ error: 'Password must be at least 8 characters long' });
-            }
-
-            const admins = await readAdminsFromDeps();
-            const exists = admins.some((admin) => String(admin.username || '').trim().toLowerCase() === trimmedUsername.toLowerCase());
-
-            if (exists) {
+            if (findAdmin(await readAdmins(), trimmedUsername)) {
                 return res.status(409).json({ error: 'An admin with that username already exists' });
             }
-
-            const createdAdmin = Admin.fromRequest({ username: trimmedUsername, password: trimmedPassword });
-            await writeAdminsFromDeps([...admins, createdAdmin.toJSON()]);
-
-            return res.status(201).json({
-                username: createdAdmin.username,
-                createdAt: createdAdmin.createdAt,
-            });
+            const admin = Admin.fromRequest({
+                username: trimmedUsername,
+                password: await hashPassword(password),
+            }).toJSON();
+            await createAdminRecord(admin);
+            return res.status(201).json(publicAdmin(admin));
         } catch (error) {
+            if (error?.code === '23505') {
+                return res.status(409).json({ error: 'An admin with that username already exists' });
+            }
             console.error('Error creating admin:', error);
             return res.status(500).json({ error: 'Failed to create admin' });
         }
     };
 }
 
-function updateAdmin({ readAdmins: readAdminsFromDeps = readAdmins, writeAdmins: writeAdminsFromDeps = writeAdmins } = {}) {
+function updateAdmin({ readAdmins = adminStore.readAdmins, updateAdminRecord = adminStore.updateAdminRecord } = {}) {
     return async (req, res) => {
         try {
-            const { username: usernameParam } = req.params;
-            const { username, password } = req.body || {};
-            const normalizedParam = typeof usernameParam === 'string' ? usernameParam.trim() : '';
-            const nextUsername = typeof username === 'string' ? username.trim() : normalizedParam;
-            const nextPassword = typeof password === 'string' ? password.trim() : undefined;
-
-            if (nextUsername === '') {
-                return res.status(400).json({ error: 'Username is required' });
+            const { username, password, currentPassword, displayName } = req.body || {};
+            const nextUsername = typeof username === 'string' ? username.trim() : req.params.username.trim();
+            if (!nextUsername || typeof currentPassword !== 'string' ||
+                (username !== undefined && (typeof username !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextUsername))) ||
+                (displayName !== undefined && (typeof displayName !== 'string' || !displayName.trim() || displayName.trim().length > 100)) ||
+                (password !== undefined && !isValidNewPassword(password))) {
+                return res.status(400).json({ error: 'Enter a valid email, account name, current password, and new password' });
             }
-
-            if (nextPassword !== undefined && nextPassword.length < 8) {
-                return res.status(400).json({ error: 'Password must be at least 8 characters long' });
+            const admins = await readAdmins();
+            const existing = findAdmin(admins, req.params.username);
+            if (!existing || !(await verifyPassword(currentPassword, existing.password))) {
+                return res.status(401).json({ error: 'Invalid admin credentials' });
             }
-
-            const admins = await readAdminsFromDeps();
-            const index = admins.findIndex((admin) => String(admin.username || '').trim().toLowerCase() === normalizedParam.toLowerCase());
-
-            if (index === -1) {
-                return res.status(404).json({ error: 'Admin not found' });
+            const duplicate = findAdmin(admins, nextUsername);
+            if (duplicate && duplicate.username !== existing.username) {
+                return res.status(409).json({ error: 'An admin with that username already exists' });
             }
-
-            const existingAdmin = admins[index];
-            const updatedAdmin = Admin.fromRequest({
-                ...existingAdmin,
+            const updated = {
+                ...existing,
                 username: nextUsername,
-                password: typeof nextPassword === 'string' ? nextPassword : existingAdmin.password,
-                createdAt: existingAdmin.createdAt,
-            });
-
-            const nextAdmins = admins.map((admin, adminIndex) => (adminIndex === index ? updatedAdmin.toJSON() : admin));
-            await writeAdminsFromDeps(nextAdmins);
-
-            return res.json(updatedAdmin.toJSON());
+                displayName: displayName === undefined ? existing.displayName : displayName.trim(),
+                password: password === undefined ? existing.password : await hashPassword(password),
+            };
+            if (!(await updateAdminRecord(existing, updated))) {
+                return res.status(409).json({ error: 'Admin account changed; please retry' });
+            }
+            return res.json({ ...publicAdmin(updated), displayName: updated.displayName || '' });
         } catch (error) {
+            if (error?.code === '23505') {
+                return res.status(409).json({ error: 'An admin with that username already exists' });
+            }
             console.error('Error updating admin:', error);
             return res.status(500).json({ error: 'Failed to update admin' });
         }
     };
 }
 
-function deleteAdmin({ readAdmins: readAdminsFromDeps = readAdmins, writeAdmins: writeAdminsFromDeps = writeAdmins } = {}) {
+function deleteAdmin({ readAdmins = adminStore.readAdmins, deleteAdminRecord = adminStore.deleteAdminRecord } = {}) {
     return async (req, res) => {
         try {
-            const { username } = req.params;
-            const normalizedUsername = typeof username === 'string' ? username.trim() : '';
-
-            if (normalizedUsername === '') {
-                return res.status(400).json({ error: 'Username is required' });
+            const { currentPassword } = req.body || {};
+            if (typeof currentPassword !== 'string') {
+                return res.status(400).json({ error: 'Current password is required' });
             }
-
-            const admins = await readAdminsFromDeps();
-            const index = admins.findIndex((admin) => String(admin.username || '').trim().toLowerCase() === normalizedUsername.toLowerCase());
-
-            if (index === -1) {
-                return res.status(404).json({ error: 'Admin not found' });
+            const admin = findAdmin(await readAdmins(), req.params.username);
+            if (!admin || !(await verifyPassword(currentPassword, admin.password))) {
+                return res.status(401).json({ error: 'Invalid admin credentials' });
             }
-
-            const [deletedAdmin] = admins.splice(index, 1);
-            await writeAdminsFromDeps(admins);
-
-            return res.json({ deleted: deletedAdmin });
+            if (!(await deleteAdminRecord(admin))) {
+                return res.status(409).json({ error: 'Admin account changed; please retry' });
+            }
+            return res.json({ deleted: publicAdmin(admin) });
         } catch (error) {
             console.error('Error deleting admin:', error);
             return res.status(500).json({ error: 'Failed to delete admin' });
@@ -216,147 +123,57 @@ function deleteAdmin({ readAdmins: readAdminsFromDeps = readAdmins, writeAdmins:
     };
 }
 
-function loginAdmin({ readAdmins: readAdminsFromDeps = readAdmins } = {}) {
+function loginAdmin({ readAdmins = adminStore.readAdmins } = {}) {
     return async (req, res) => {
         const { username, password } = req.body || {};
-        const requestIp = req.ip || req.socket?.remoteAddress || 'unknown';
-        const attemptedUsername = typeof username === 'string' ? username.trim().toLowerCase() : 'invalid';
-
-        console.info('Admin login attempt', {
-            username: attemptedUsername,
-            ip: requestIp,
-            timestamp: new Date().toISOString()
-        });
-
         if (typeof username !== 'string' || typeof password !== 'string') {
-            console.warn('Admin login rejected: missing credentials', {
-                username: attemptedUsername,
-                ip: requestIp
-            });
             return res.status(400).json({ error: 'Username and password are required' });
         }
-
-        let admins;
         try {
-            admins = await readAdminsFromDeps();
+            const admin = findAdmin(await readAdmins(), username);
+            if (!admin || !(await verifyPassword(password, admin.password))) {
+                return res.status(401).json({ error: 'Invalid credentials' });
+            }
+            return res.json({ authenticated: true, isAdmin: true, displayName: admin.displayName || '' });
         } catch (error) {
-            console.error('Error reading admin accounts:', error);
-            console.error('Admin login failed: credentials source unavailable', {
-                username: attemptedUsername,
-                ip: requestIp
-            });
+            console.error('Error validating admin credentials:', error);
             return res.status(500).json({ error: 'Failed to validate admin credentials' });
         }
-
-        const normalizedUsername = username.trim().toLowerCase();
-        const matchingAdmin = admins.find((admin) =>
-            normalizedUsername === String(admin.username || '').trim().toLowerCase()
-            && password === admin.password
-        );
-
-        if (!matchingAdmin) {
-            console.warn('Admin login rejected: invalid credentials', {
-                username: normalizedUsername,
-                ip: requestIp
-            });
-            return res.status(401).json({ error: 'Invalid credentials' });
-        }
-
-        console.info('Admin login successful', {
-            username: normalizedUsername,
-            ip: requestIp,
-            timestamp: new Date().toISOString()
-        });
-
-        return res.json({ authenticated: true, isAdmin: true });
     };
 }
 
-function updateAdminPassword({
-    readAdminCredentials: readAdminCredentialsFromDeps = readAdminCredentials,
-    writeAdminCredentials: writeAdminCredentialsFromDeps = writeAdminCredentials,
-} = {}) {
+function updateAdminPassword({ readAdmins = adminStore.readAdmins, updateAdminRecord = adminStore.updateAdminRecord } = {}) {
     return async (req, res) => {
-        const { currentPassword, newPassword } = req.body || {};
-        const requestIp = req.ip || req.socket?.remoteAddress || 'unknown';
-
-        if (typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
-            return res.status(400).json({ error: 'Current password and new password are required' });
+        const { username, currentPassword, newPassword } = req.body || {};
+        if (typeof username !== 'string' || !username.trim() ||
+            typeof currentPassword !== 'string' || !isValidNewPassword(newPassword)) {
+            return res.status(400).json({ error: 'Username, current password, and a new password of at least 8 characters and at most 72 UTF-8 bytes are required' });
         }
-
-        if (newPassword.length < 8) {
-            return res.status(400).json({ error: 'New password must be at least 8 characters long' });
-        }
-
-        let adminCredentials;
         try {
-            adminCredentials = await readAdminCredentialsFromDeps();
+            const admin = findAdmin(await readAdmins(), username);
+            if (!admin || !(await verifyPassword(currentPassword, admin.password))) {
+                return res.status(401).json({ error: 'Current password or username is incorrect' });
+            }
+            const updated = { ...admin, password: await hashPassword(newPassword) };
+            if (!(await updateAdminRecord(admin, updated))) {
+                return res.status(409).json({ error: 'Admin account changed; please retry' });
+            }
+            return res.json({ success: true });
         } catch (error) {
-            console.error('Error reading admin credentials:', error);
+            console.error('Failed to update admin password:', error);
             return res.status(500).json({ error: 'Failed to update admin password' });
         }
-
-        if (currentPassword !== adminCredentials.password) {
-            console.warn('Admin password change rejected: incorrect current password', {
-                ip: requestIp
-            });
-            return res.status(401).json({ error: 'Current password is incorrect' });
-        }
-
-        try {
-            await writeAdminCredentialsFromDeps({ username: adminCredentials.username, password: newPassword });
-        } catch (error) {
-            console.error('Failed to save new admin password:', error);
-            return res.status(500).json({ error: 'Failed to update admin password' });
-        }
-
-        console.info('Admin password changed successfully', {
-            ip: requestIp,
-            timestamp: new Date().toISOString()
-        });
-
-        return res.json({ success: true });
     };
 }
 
-function registerAdminRoutes(app, {
-    readAdminCredentials: readAdminCredentialsFromDeps,
-    writeAdminCredentials: writeAdminCredentialsFromDeps,
-    readAdmins: readAdminsFromDeps,
-    writeAdmins: writeAdminsFromDeps,
-    signupToken,
-} = {}) {
-    const dependencies = {
-        readAdminCredentials: readAdminCredentialsFromDeps || readAdminCredentials,
-        writeAdminCredentials: writeAdminCredentialsFromDeps || writeAdminCredentials,
-        readAdmins: readAdminsFromDeps || readAdmins,
-        writeAdmins: writeAdminsFromDeps || writeAdmins,
-        signupToken,
-    };
-
+function registerAdminRoutes(app, dependencies = {}) {
     app.get('/api/admins', getAdmins(dependencies));
     app.post('/api/admins', createAdmin(dependencies));
     app.patch('/api/admins/:username', updateAdmin(dependencies));
     app.delete('/api/admins/:username', deleteAdmin(dependencies));
     app.post('/api/admin/login', loginAdmin(dependencies));
     app.patch('/api/admin/password', updateAdminPassword(dependencies));
-
     return app;
 }
 
-module.exports = {
-    readAdmins,
-    writeAdmins,
-    getPrimaryAdmin,
-    readAdminCredentials,
-    writeAdminCredentials,
-    readAdminCredentialsFromDb,
-    writeAdminCredentialsToDb,
-    getAdmins,
-    createAdmin,
-    updateAdmin,
-    deleteAdmin,
-    loginAdmin,
-    updateAdminPassword,
-    registerAdminRoutes,
-};
+module.exports = { getAdmins, createAdmin, updateAdmin, deleteAdmin, loginAdmin, updateAdminPassword, registerAdminRoutes };

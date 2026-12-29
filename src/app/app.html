@@ -11,10 +11,12 @@
 		<a routerLink="/achievements" routerLinkActive="active">Achievements</a>
 		<a routerLink="/tournament" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Tournament</a>
 		<a routerLink="/rankings" routerLinkActive="active">Rankings</a>
+		<a routerLink="/admin-account" routerLinkActive="active">Account</a>
 		}
-		<a routerLink="/admin-login" routerLinkActive="active">Admin Login</a>
 		@if (adminAuthService.isAdmin()) {
 		<button type="button" class="logout-button" (click)="logout()">Logout</button>
+		} @else {
+		<a routerLink="/admin-login" routerLinkActive="active">Admin Login</a>
 		}
 	</nav>
 

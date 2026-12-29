@@ -14,6 +14,12 @@ export const routes: Routes = [
   },
   {
     path: 'admin-change-password',
+    pathMatch: 'full',
+    redirectTo: 'admin-account',
+  },
+  {
+    path: 'admin-account',
+    canActivate: [adminAuthGuard],
     loadComponent: () =>
       import('./components/admin-password-change/admin-password-change').then(
         (m) => m.AdminPasswordChange,
@@ -54,6 +60,13 @@ export const routes: Routes = [
     path: 'achievements',
     loadComponent: () =>
       import('./components/achievements/achievements').then((m) => m.Achievements),
+  },
+  {
+    path: 'achievements/new',
+    canActivate: [adminAuthGuard],
+    data: { creating: true },
+    loadComponent: () =>
+      import('./components/achievement-edit/achievement-edit').then((m) => m.AchievementEdit),
   },
   {
     path: 'achievements/:id/edit',

@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -41,10 +41,12 @@ export class AchievementEdit implements OnInit {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
 
+  readonly isCreating = this.route.snapshot.data['creating'] === true;
   achievementId = '';
-  isSubmitting = false;
-  isLoading = true;
-  error = '';
+  readonly isSubmitting = signal(false);
+  readonly isLoading = signal(true);
+  readonly loadError = signal('');
+  readonly error = signal('');
 
   achievementForm = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -62,11 +64,16 @@ export class AchievementEdit implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
+    if (this.isCreating) {
+      this.isLoading.set(false);
+      return;
+    }
+
     this.achievementId = this.route.snapshot.paramMap.get('id') ?? '';
 
     if (!this.achievementId) {
-      this.error = 'Achievement not found.';
-      this.isLoading = false;
+      this.loadError.set('Achievement not found.');
+      this.isLoading.set(false);
       return;
     }
 
@@ -74,7 +81,7 @@ export class AchievementEdit implements OnInit {
 
     if (routeStateAchievement && routeStateAchievement.id === this.achievementId) {
       this.applyAchievementToForm(routeStateAchievement);
-      this.isLoading = false;
+      this.isLoading.set(false);
       return;
     }
 
@@ -84,17 +91,16 @@ export class AchievementEdit implements OnInit {
       const matchingAchievement = list.find((item) => item.id === this.achievementId) ?? null;
 
       if (!matchingAchievement) {
-        this.error = 'Achievement not found.';
-        this.isLoading = false;
+        this.loadError.set('Achievement not found.');
         return;
       }
 
       this.applyAchievementToForm(matchingAchievement);
     } catch (error) {
       console.error('Failed to load achievement for editing:', error);
-      this.error = 'Could not load this achievement.';
+      this.loadError.set('Could not load this achievement.');
     } finally {
-      this.isLoading = false;
+      this.isLoading.set(false);
     }
   }
 
@@ -110,38 +116,60 @@ export class AchievementEdit implements OnInit {
   }
 
   async save(): Promise<void> {
-    if (this.achievementForm.invalid) {
-      this.achievementForm.markAllAsTouched();
-      this.error = 'Please complete the required fields.';
+    if (this.isSubmitting()) {
       return;
     }
 
-    this.isSubmitting = true;
-    this.error = '';
+    if (this.achievementForm.invalid) {
+      this.achievementForm.markAllAsTouched();
+      this.error.set('Please complete the required fields.');
+      return;
+    }
 
+    const form = this.achievementForm.getRawValue();
     const payload = {
-      title: this.achievementForm.value.title?.trim(),
-      description: this.achievementForm.value.description?.trim(),
-      category: this.achievementForm.value.category?.trim(),
-      rarity: this.achievementForm.value.rarity,
-      points: Number(this.achievementForm.value.points),
-      reward: this.achievementForm.value.reward?.trim(),
+      title: form.title.trim(),
+      description: form.description.trim(),
+      category: form.category.trim(),
+      rarity: form.rarity,
+      points: Number(form.points),
+      reward: form.reward.trim(),
     };
 
+    if (
+      !payload.title ||
+      !payload.description ||
+      !payload.category ||
+      !Number.isInteger(payload.points)
+    ) {
+      this.error.set('Please complete the required fields and enter whole-number points.');
+      return;
+    }
+
+    this.isSubmitting.set(true);
+    this.error.set('');
+
     try {
-      await firstValueFrom(
-        this.http.patch<Achievement>(`/api/achievements/${this.achievementId}`, payload),
-      );
+      const request = this.isCreating
+        ? this.http.post<Achievement>('/api/achievements', payload)
+        : this.http.patch<Achievement>(`/api/achievements/${this.achievementId}`, payload);
+      await firstValueFrom(request);
       void this.router.navigate(['/achievements']);
     } catch (error) {
-      console.error('Failed to update achievement:', error);
+      const message = this.isCreating
+        ? 'Unable to create achievement.'
+        : 'Unable to update achievement.';
+      console.error(
+        this.isCreating ? 'Failed to create achievement:' : 'Failed to update achievement:',
+        error,
+      );
       if (error instanceof HttpErrorResponse) {
-        this.error = error.error?.error || 'Unable to update achievement.';
+        this.error.set(error.error?.error || message);
       } else {
-        this.error = 'Unable to update achievement.';
+        this.error.set(message);
       }
     } finally {
-      this.isSubmitting = false;
+      this.isSubmitting.set(false);
     }
   }
 }

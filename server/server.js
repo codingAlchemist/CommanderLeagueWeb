@@ -7,7 +7,7 @@ const {
   getDeckByPlayer,
 } = require('./routes/deckRoutes');
 const { registerEventRoutes } = require('./routes/eventRoutes');
-const { registerAdminRoutes, readAdminCredentialsFromDb, writeAdminCredentialsToDb } = require('./routes/adminRoutes');
+const { registerAdminRoutes } = require('./routes/adminRoutes');
 const {
   registerPlayerRoutes,
   readSignups,
@@ -230,10 +230,7 @@ function sendSseEvent(event, data) {
 }
 
 registerEventRoutes(app, { sseClients, sendSseEvent });
-registerAdminRoutes(app, {
-  readAdminCredentials: readAdminCredentialsFromDb,
-  writeAdminCredentials: writeAdminCredentialsToDb,
-});
+registerAdminRoutes(app);
 registerPlayerRoutes(app, {
   readSignups,
   writeSignups,

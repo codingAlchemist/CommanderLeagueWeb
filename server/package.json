@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "migrate": "node migrations/migrate.js",
+    "import-admins": "node migrations/import-admins.js",
     "seed": "node migrations/seed.js"
   },
   "keywords": [
@@ -17,6 +18,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^18.0.3",
     "express": "^4.18.2",
